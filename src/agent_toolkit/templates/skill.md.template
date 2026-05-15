@@ -1,0 +1,71 @@
+<!-- 
+SKILL TEMPLATE PHILOSOPHY:
+A good skill is a lightweight "installation package" for an AI Agent. 
+Its core is methodology, not just code. It must encompass:
+- Task Boundaries (When to use it)
+- Execution Steps (The SOP)
+- Tool Descriptions (How to interface with your MCP/CLI)
+- Input/Output Formats
+- Examples
+- Scripts & Templates (Bundled assets)
+- Error Handling
+- Quality Standards (Definition of Done)
+
+USAGE: 
+Copy this file to your specific skill folder (e.g., `skills/my-feature/SKILL.md`), 
+fill in the brackets, and expose it to your Agent.
+-->
+
+# 🎯 Skill: [Skill Name]
+
+## 📋 Overview
+[Explain the core methodology and purpose of this skill. What capability does it inject into the Agent?]
+
+## 🚧 Task Boundaries
+**✅ WHEN TO USE:**
+- [Scenario 1: e.g., "User asks to visualize codebase structure"]
+- [Scenario 2: e.g., "User types /visualize"]
+
+**❌ WHEN NOT TO USE:**
+- [Scenario 1: e.g., "User is asking for general Python syntax help"]
+- [Scenario 2: e.g., "Task requires modifying production databases"]
+
+## 🔄 Execution Steps (SOP)
+[Provide the exact Socratic or procedural workflow the Agent MUST follow.]
+1. **Phase 1: Information Gathering** - [Action description, e.g., "Use `list_files` tool to get project root context."]
+2. **Phase 2: Execution** - [Action description, e.g., "Call `generate_ast` tool on the target directory."]
+3. **Phase 3: Synthesis** - [Action description, e.g., "Convert the AST JSON into Mermaid markdown format."]
+4. **Phase 4: Verification** - [Action description, e.g., "Check if the Mermaid graph is syntactically valid."]
+
+## 🛠️ Tool & Asset Instructions
+[Detail how the Agent should use the MCP/CLI tools provided by your toolkit in this specific context.]
+- **Tool:** `[mcp_tool_name]`
+  - **Purpose:** [Why use this tool here]
+  - **Input Format:** [e.g., `{"path": "/absolute/path", "depth": 2}`]
+  - **Output Handling:** [How to interpret the result, e.g., "Extract the 'classes' array from the returned JSON"]
+
+## 📦 Bundled Resources (Scripts & Templates)
+[List any files bundled with this skill that the Agent should read for context or formatting.]
+- 📄 `templates/output_format.md`: [Use this template to format the final response to the user]
+- 📜 `scripts/validator.sh`: [Run this script to verify the generated artifact before showing the user]
+
+## 💡 Examples
+[Concrete examples of successful task completion.]
+
+**Example 1:**
+- **User Request:** "[Example request]"
+- **Agent Reasoning:** "[Why the agent chose this path]"
+- **Action Sequence:** Call Tool A -> Read Template B -> Output Result
+- **Expected Outcome:** "[What the final artifact should look like]"
+
+## ⚠️ Error Handling & Troubleshooting
+[Agent recovery protocols for expected friction points.]
+- **If `[Tool Name]` returns a timeout:** [e.g., "Reduce the 'depth' parameter and try again."]
+- **If `[Tool Name]` returns 'Permission Denied':** [e.g., "Do not retry. Explain to the user that they need to grant OS access."]
+- **If the output is too large:** [e.g., "Summarize the top 5 nodes and ask the user if they want to drill down."]
+
+## 📏 Quality Standards (Definition of Done)
+[Criteria the Agent must verify before claiming the task is complete.]
+- [ ] Criteria 1: [e.g., The generated Mermaid graph contains no unescaped special characters.]
+- [ ] Criteria 2: [e.g., Only absolute paths were used in tool arguments.]
+- [ ] Criteria 3: [e.g., The final response matches the structure in `output_format.md`.]
