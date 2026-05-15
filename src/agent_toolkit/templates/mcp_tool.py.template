@@ -1,0 +1,78 @@
+"""MCP Tool Template — copy this file and customize.
+
+TEMPLATE USAGE:
+    1. Copy this file to `src/agent_toolkit/mcp/tools/your_tool.py`
+    2. Rename the class
+    3. Set name, description, category
+    4. Define input_schema() (JSON Schema)
+    5. Implement execute() (async, returns dict)
+    6. Register: add `from .your_tool import YourTool` to tools/__init__.py
+
+DESIGN NOTES (from Peekaboo patterns):
+    - Each tool is a separate class with its own input schema
+    - execute() receives parsed keyword arguments matching the schema
+    - Return dicts with at minimum {"success": bool}
+    - Use ToolError for structured error reporting
+    - The MCP server handles JSON-RPC framing — you just return data
+"""
+
+from __future__ import annotations
+
+from typing import Any, ClassVar
+
+from agent_toolkit.mcp.registry import AutoRegisteringTool, ToolCategory
+
+
+class YourTool(AutoRegisteringTool):
+    """Description of what your tool does — this is shown to AI agents."""
+
+    name: ClassVar[str] = "your_tool"
+    description: ClassVar[str] = (
+        "Clear, agent-friendly description of what this tool does. "
+        "Include what it returns, when to use it, and any side effects."
+    )
+    category: ClassVar[ToolCategory] = ToolCategory.CORE
+
+    @classmethod
+    def input_schema(cls) -> dict[str, Any]:
+        """JSON Schema for tool arguments.
+
+        The MCP server uses this to validate arguments from AI clients.
+        Follow JSON Schema Draft 2020-12.
+
+        Common patterns:
+            - required fields for mandatory args
+            - default values for optional args
+            - enum for constrained choices
+            - description on every property for agent understanding
+        """
+        return {
+            "type": "object",
+            "properties": {
+                "param1": {
+                    "type": "string",
+                    "description": "First parameter description",
+                },
+                "param2": {
+                    "type": "integer",
+                    "description": "Second parameter",
+                    "default": 42,
+                },
+            },
+            "required": ["param1"],
+        }
+
+    async def execute(self, param1: str, param2: int = 42) -> dict[str, Any]:
+        """Execute the tool.
+
+        Args match the input_schema properties by name.
+        Return a dict — the MCP server wraps it in the content array.
+        """
+        # Your logic here
+        result = f"Processed: {param1} with {param2}"
+
+        return {
+            "success": True,
+            "result": result,
+            "tool": self.name,
+        }

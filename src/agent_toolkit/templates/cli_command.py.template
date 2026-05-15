@@ -1,0 +1,56 @@
+"""CLI Command Template — copy this file and customize.
+
+TEMPLATE USAGE:
+    1. Copy this file to `src/agent_toolkit/cli/commands/your_command.py`
+    2. Rename the class
+    3. Set name, category, help
+    4. Implement create_command()
+    5. Register: add `from .your_command import YourCommand` to commands/__init__.py
+"""
+
+from __future__ import annotations
+
+import click
+
+from agent_toolkit.cli.registry import AutoRegisteringCommand, CommandCategory
+
+
+class YourCommand(AutoRegisteringCommand):
+    """Description of what your command does."""
+
+    name = "your-command"
+    category = CommandCategory.CORE
+    help = "Brief description for --help"
+
+    @classmethod
+    def create_command(cls) -> click.Command:
+        @click.command(name=cls.name, help=cls.help)
+        @click.option("--option", default="default", help="An option")
+        @click.argument("argument", required=False)
+        @click.pass_context
+        def cmd(ctx: click.Context, option: str, argument: str | None) -> None:
+            """Implementation of your command.
+
+            Access config via: ctx.obj["config"]
+            Check JSON mode via: ctx.obj.get("json_output")
+
+            For JSON output, print JSON to stdout.
+            For text output, use click.echo().
+            For errors, raise ToolError.
+            """
+            config = ctx.obj["config"]
+            if ctx.obj.get("json_output"):
+                import json
+
+                click.echo(
+                    json.dumps({
+                        "command": "your-command",
+                        "option": option,
+                        "argument": argument,
+                    })
+                )
+            else:
+                click.echo(f"Running your-command with option={option}, arg={argument}")
+                click.echo(f"Log level from config: {config.log_level}")
+
+        return cmd
