@@ -6,11 +6,11 @@ All errors carry a machine-readable code for JSON output mode.
 
 from __future__ import annotations
 
-from enum import StrEnum
+from enum import Enum
 from typing import Any
 
 
-class ToolErrorCode(StrEnum):
+class ToolErrorCode(str, Enum):
     """Machine-readable error codes."""
 
     # Generic

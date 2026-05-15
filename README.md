@@ -23,7 +23,7 @@ agent-toolkit/
 │   │       └── example.py  → Copy-paste template
 │   │
 │   ├── mcp/            # MCP server framework
-│   │   ├── server.py       → stdio MCP server, JSON-RPC 2.0
+│   │   ├── server.py       → stdio MCP server using official mcp SDK
 │   │   ├── registry.py     → ToolRegistry + auto-registration
 │   │   └── tools/          → Auto-registering tool classes
 │   │       └── example.py  → Copy-paste template
@@ -50,6 +50,9 @@ pip install -e .
 agent-toolkit --help
 agent-toolkit version
 agent-toolkit config
+
+# Generate shell completions (like Peekaboo)
+eval "$(agent-toolkit completions zsh)"  # or bash, fish
 
 # Test the MCP server
 echo '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' | agent-toolkit-mcp
@@ -102,7 +105,7 @@ mcp_servers:
 
 ### Any MCP Client
 
-The MCP server speaks JSON-RPC 2.0 over stdio. Connect any MCP-compatible client.
+The MCP server speaks the Model Context Protocol over stdio, utilizing the robust official Python `mcp` SDK. Connect any MCP-compatible client.
 
 ## Configuration
 

@@ -1,20 +1,21 @@
 """MCP server — stdio transport, tool dispatch, crash recovery.
 
-Inspired by Peekaboo's PeekabooMCPServer + peekaboo-mcp.js crash-restart wrapper:
-    - stdio-based MCP protocol
-    - JSON-RPC 2.0 message handling
-    - Tool listing and calling via ToolRegistry
-    - Graceful shutdown on SIGINT/SIGTERM
-    - Crash-restart resilience in the wrapper script
+Uses the official Anthropic MCP Python SDK for robust JSON-RPC 2.0 handling.
+Tool logic is handled by our ToolRegistry.
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
-import signal
+import logging
 import sys
 from typing import Any
+
+import mcp.types as types
+from mcp.server import NotificationOptions, Server
+from mcp.server.models import InitializationOptions
+from mcp.server.stdio import stdio_server
 
 from agent_toolkit.core.config import load_config
 from agent_toolkit.core.errors import ToolError
@@ -23,169 +24,8 @@ from agent_toolkit.mcp.registry import ToolRegistry
 
 logger = get_logger("mcp.server")
 
-
-class MCPServer:
-    """Minimal MCP server over stdio.
-
-    Implements the Model Context Protocol for AI agent tool calling.
-    Supports: initialize, tools/list, tools/call, notifications.
-
-    Usage:
-        server = MCPServer()
-        await server.run()
-    """
-
-    def __init__(self) -> None:
-        self._server_info = {
-            "name": "agent-toolkit",
-            "version": "0.1.0",
-        }
-        self._running = False
-
-    async def run(self) -> None:
-        """Run the MCP server on stdio.
-
-        Messages are read line-by-line from stdin.
-        Each line is a complete JSON-RPC 2.0 message.
-        Responses are written to stdout.
-        Logs go to stderr.
-        """
-        self._running = True
-        logger.info("MCP server starting on stdio")
-
-        # Set up signal handlers for graceful shutdown
-        loop = asyncio.get_running_loop()
-        for sig in (signal.SIGINT, signal.SIGTERM):
-            loop.add_signal_handler(sig, self._handle_shutdown)
-
-        reader = asyncio.StreamReader()
-        protocol = asyncio.StreamReaderProtocol(reader)
-        await loop.connect_read_pipe(lambda: protocol, sys.stdin)
-
-        while self._running:
-            try:
-                line = await reader.readline()
-                if not line:
-                    break
-
-                line_str: str = line.decode("utf-8").strip()
-                if not line_str:
-                    continue
-
-                request = json.loads(line_str)
-                response = await self._handle_message(request)
-
-                if response is not None:
-                    sys.stdout.write(json.dumps(response) + "\n")
-                    sys.stdout.flush()
-
-            except json.JSONDecodeError as e:
-                logger.error("Invalid JSON received: %s", e)
-            except asyncio.CancelledError:
-                break
-            except Exception:
-                logger.exception("Unhandled error in message loop")
-
-        logger.info("MCP server stopped")
-
-    def _handle_shutdown(self) -> None:
-        """Graceful shutdown on signal."""
-        logger.info("Received shutdown signal")
-        self._running = False
-
-    async def _handle_message(self, request: dict[str, Any]) -> dict[str, Any] | None:
-        """Handle a single JSON-RPC 2.0 message.
-
-        Returns:
-            Response dict, or None for notifications.
-        """
-        method = request.get("method", "")
-        msg_id = request.get("id")
-        params = request.get("params", {})
-
-        is_notification = msg_id is None
-
-        try:
-            match method:
-                case "initialize":
-                    result = self._handle_initialize(params)
-                case "tools/list":
-                    result = self._handle_tools_list()
-                case "tools/call":
-                    result = await self._handle_tools_call(params)
-                case "notifications/initialized":
-                    logger.info("Client initialized")
-                    return None  # No response for notifications
-                case "ping":
-                    result = {}
-                case _:
-                    logger.warning("Unknown method: %s", method)
-                    return self._error(msg_id, -32601, f"Method not found: {method}")
-
-        except ToolError as e:
-            return self._error(msg_id, -32000, str(e), data=e.to_dict())
-        except Exception as e:
-            logger.exception("Error handling method: %s", method)
-            return self._error(msg_id, -32603, f"Internal error: {e}")
-
-        if is_notification:
-            return None
-
-        return {"jsonrpc": "2.0", "id": msg_id, "result": result}
-
-    def _handle_initialize(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Handle initialize request."""
-        client_info = params.get("clientInfo", {})
-        logger.info(
-            "Client connected: %s v%s (protocol %s)",
-            client_info.get("name", "unknown"),
-            client_info.get("version", "?"),
-            params.get("protocolVersion", "?"),
-        )
-        return {
-            "protocolVersion": "2024-11-05",
-            "serverInfo": self._server_info,
-            "capabilities": {
-                "tools": {},
-            },
-        }
-
-    def _handle_tools_list(self) -> dict[str, Any]:
-        """Handle tools/list request."""
-        tools = ToolRegistry.list_tools_for_mcp()
-        logger.debug("Listing %d tools", len(tools))
-        return {"tools": tools}
-
-    async def _handle_tools_call(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Handle tools/call request."""
-        tool_name = params.get("name", "")
-        arguments = params.get("arguments", {})
-
-        logger.info("Tool call: %s(%s)", tool_name, json.dumps(arguments)[:200])
-        result = await ToolRegistry.call_tool(tool_name, arguments)
-
-        # MCP expects content array
-        return {
-            "content": [
-                {
-                    "type": "text",
-                    "text": json.dumps(result, ensure_ascii=False, indent=2),
-                }
-            ]
-        }
-
-    def _error(
-        self,
-        msg_id: str | int | None,
-        code: int,
-        message: str,
-        data: dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
-        """Build a JSON-RPC 2.0 error response."""
-        error = {"code": code, "message": message}
-        if data:
-            error["data"] = data
-        return {"jsonrpc": "2.0", "id": msg_id, "error": error}
+# Reduce spam from mcp internal logs
+logging.getLogger("mcp").setLevel(logging.WARNING)
 
 
 async def run_server() -> None:
@@ -193,8 +33,81 @@ async def run_server() -> None:
     config = load_config()
     setup_logging(config)
 
-    server = MCPServer()
-    await server.run()
+    server = Server("agent-toolkit")
+
+    @server.list_tools()  # type: ignore
+    async def handle_list_tools() -> list[types.Tool]:
+        logger.debug("Listing tools")
+        mcp_tools = ToolRegistry.list_tools_for_mcp()
+
+        return [
+            types.Tool(
+                name=t["name"],
+                description=t["description"],
+                inputSchema=t["inputSchema"],
+            )
+            for t in mcp_tools
+        ]
+
+    @server.call_tool()  # type: ignore
+    async def handle_call_tool(
+        name: str, arguments: dict[str, Any] | None
+    ) -> list[types.TextContent | types.ImageContent | types.EmbeddedResource]:
+        args = arguments or {}
+        logger.info("Tool call: %s(%s)", name, json.dumps(args)[:200])
+
+        try:
+            result = await ToolRegistry.call_tool(name, args)
+            return [
+                types.TextContent(
+                    type="text",
+                    text=json.dumps(result, ensure_ascii=False, indent=2),
+                )
+            ]
+        except ToolError as e:
+            return [
+                types.TextContent(
+                    type="text",
+                    text=json.dumps({
+                        "error": True,
+                        "code": e.code.value,
+                        "message": str(e),
+                        "data": e.to_dict()
+                    }, ensure_ascii=False, indent=2)
+                )
+            ]
+        except Exception as e:
+            logger.exception("Error executing tool")
+            return [
+                types.TextContent(
+                    type="text",
+                    text=json.dumps({
+                        "error": True,
+                        "message": f"Internal error: {e}"
+                    }, ensure_ascii=False, indent=2)
+                )
+            ]
+
+    logger.info("MCP server starting on stdio")
+
+    try:
+        async with stdio_server() as (read_stream, write_stream):
+            await server.run(
+                read_stream,
+                write_stream,
+                InitializationOptions(
+                    server_name="agent-toolkit",
+                    server_version="0.1.0",
+                    capabilities=server.get_capabilities(
+                        notification_options=NotificationOptions(),
+                        experimental_capabilities={},
+                    ),
+                ),
+            )
+    except asyncio.CancelledError:
+        logger.info("MCP server stopped")
+    except Exception:
+        logger.exception("Fatal error in MCP server")
 
 
 def main() -> None:
@@ -202,7 +115,7 @@ def main() -> None:
 
     Wraps the async server in asyncio.run().
     The shell wrapper (scripts/mcp-server.sh) provides crash-restart
-    resilience, inspired by Peekaboo's peekaboo-mcp.js.
+    resilience.
     """
     try:
         asyncio.run(run_server())

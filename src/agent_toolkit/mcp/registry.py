@@ -10,7 +10,7 @@ Inspired by Peekaboo's ToolRegistry + MCPAgentTool pattern:
 from __future__ import annotations
 
 import abc
-from enum import StrEnum
+from enum import Enum
 from typing import Any, ClassVar
 
 from agent_toolkit.core.errors import ToolError, ToolErrorCode
@@ -19,7 +19,7 @@ from agent_toolkit.core.logging import get_logger
 logger = get_logger("mcp.registry")
 
 
-class ToolCategory(StrEnum):
+class ToolCategory(str, Enum):
     """Tool category — mirrors Peekaboo's CLI command categories."""
 
     CORE = "core"

@@ -21,13 +21,13 @@ Usage:
 from __future__ import annotations
 
 import abc
-from enum import StrEnum
+from enum import Enum
 from typing import ClassVar
 
 import click
 
 
-class CommandCategory(StrEnum):
+class CommandCategory(str, Enum):
     """Command category — mirrors Peekaboo's CommandRegistryEntry.Category."""
 
     CORE = "core"            # Core operations (config, status, version)
